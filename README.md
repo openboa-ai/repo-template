@@ -5,5 +5,6 @@ A starting point for projects with pull-request checks, secret scanning and repe
 <!-- /starter:project -->
 
 - [Start a repository and configure GitHub](docs/starter.md)
+- [Project engineering philosophy template](docs/engineering/philosophy.md)
 - [Contribute and run checks locally](CONTRIBUTING.md)
 - [Report a security issue](SECURITY.md)
