@@ -32,7 +32,7 @@ Map each concrete convention or CI check in this repository to the domain hazard
 |---|---|---|
 | *(e.g., layer entanglement)* | *(e.g., strict acyclic package imports)* | *(e.g., architecture import test)* |
 | *(e.g., secret leakage / hygiene)* | *(e.g., clean diffs, zero committed secrets)* | `git diff --check` + Gitleaks CI |
-| *(e.g., broken boundary contracts)* | *(e.g., deterministic boundary & failure tests)* | `python3 -I .github/scripts/run_required_tests.py` |
+| *(e.g., broken boundary contracts)* | *(e.g., deterministic boundary & failure tests)* | `python3 -I .github/scripts/run_required_tests.py .github/scripts` && `python3 -I .github/scripts/run_required_tests.py tools` |
 
 ### Cohesion Over Arbitrary Counters
 Treat any numeric file-size or function-size targets as **cohesion review signals**, never as incentives to fracture a cohesive module or finite state machine into thin pass-through wrappers. Split modules along genuine design decisions, distinct domain authorities, or pure-vs.-effectful boundaries.
