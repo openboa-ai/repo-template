@@ -33,6 +33,7 @@ def blocks(meta):
               if meta else "Open this repository's **Security** tab and select **Report a vulnerability** to contact its maintainers privately.")
     return (
         ("README.md", "<!-- starter:project -->", "<!-- /starter:project -->", f"# {name}\n\n{description}"),
+        ("AGENTS.md", "<!-- starter:project -->", "<!-- /starter:project -->", f"# {name}\n\n{description}"),
         ("SECURITY.md", "<!-- starter:report -->", "<!-- /starter:report -->", report),
         (".github/CODEOWNERS", "# starter:owners", "# /starter:owners", "\n".join(f"{p} {owner}" for p in OWNER_PATHS)),
         (".github/ISSUE_TEMPLATE/config.yml", "    # starter:report", "    # /starter:report", "    url: " + url),
