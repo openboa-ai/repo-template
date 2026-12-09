@@ -31,8 +31,12 @@ class InitializationTests(unittest.TestCase):
         self.assertEqual(changed, initialize.initialize(self.root, *self.values))
         readme = self.root / "README.md"
         readme.write_text(readme.read_text() + "\nProject instructions\n")
+        agents = self.root / "AGENTS.md"
+        agents.write_text(agents.read_text() + "\n<!-- taste:managed:start -->\nKernel\n<!-- taste:managed:end -->\n")
         self.assertEqual(initialize.initialize(self.root, *self.values), [])
         self.assertIn("Project instructions", readme.read_text())
+        self.assertIn("# project\n\nA new service", agents.read_text())
+        self.assertIn("<!-- taste:managed:start -->", agents.read_text())
         self.assertIn("@example/maintainers", (self.root / ".github/CODEOWNERS").read_text())
         self.assertNotIn("@SonSangjoon", (self.root / ".github/CODEOWNERS").read_text())
         self.assertIn("example/project/security/advisories/new", (self.root / "SECURITY.md").read_text())
