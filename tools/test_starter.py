@@ -40,7 +40,98 @@ class InitializationTests(unittest.TestCase):
         self.assertIn("@example/maintainers", (self.root / ".github/CODEOWNERS").read_text())
         self.assertNotIn("@SonSangjoon", (self.root / ".github/CODEOWNERS").read_text())
         self.assertIn("example/project/security/advisories/new", (self.root / "SECURITY.md").read_text())
+        self.assertIn("# project\n\nA new service", (self.root / "WHITEPAPER.md").read_text())
         self.assertIn('["trunk"]', (self.root / ".github/workflows/repository.yml").read_text())
+
+    def test_language_contracts_materialize_idempotently_and_preserve_local_edits(self):
+        coding_dir = self.root / "templates" / "coding"
+        coding_dir.mkdir(parents=True)
+        (coding_dir / "python.md").write_text(
+            "<!-- coding:python:managed:start -->\n# Python Contract\nRule A\n<!-- coding:python:managed:end -->\n",
+            encoding="utf-8",
+        )
+        (coding_dir / "typescript.md").write_text(
+            "<!-- coding:typescript:managed:start -->\n# TS Contract\nRule B\n<!-- coding:typescript:managed:end -->\n",
+            encoding="utf-8",
+        )
+        preview = initialize.initialize(
+            self.root,
+            *self.values,
+            langs=("python", "typescript=apps/client"),
+            dry_run=True,
+        )
+        self.assertIn("src/AGENTS.md", preview)
+        self.assertIn("apps/client/AGENTS.md", preview)
+        self.assertFalse((self.root / "src" / "AGENTS.md").exists())
+
+        changed = initialize.initialize(
+            self.root,
+            *self.values,
+            langs=("python", "typescript=apps/client"),
+        )
+        self.assertEqual(changed, preview)
+        py_agents = self.root / "src" / "AGENTS.md"
+        ts_agents = self.root / "apps" / "client" / "AGENTS.md"
+        self.assertIn("# Python Contract", py_agents.read_text())
+        self.assertIn("# TS Contract", ts_agents.read_text())
+
+        # Local edits outside managed markers are preserved on repeat runs and template updates.
+        py_agents.write_text(py_agents.read_text() + "\npytest -q\n", encoding="utf-8")
+        self.assertEqual(
+            initialize.initialize(self.root, *self.values, langs=("python", "typescript=apps/client")),
+            [],
+        )
+        (coding_dir / "python.md").write_text(
+            "<!-- coding:python:managed:start -->\n# Python Contract\nRule A2\n<!-- coding:python:managed:end -->\n",
+            encoding="utf-8",
+        )
+        refreshed = initialize.initialize(self.root, *self.values, langs=("python", "typescript=apps/client"))
+        self.assertEqual(refreshed, ["src/AGENTS.md"])
+        self.assertIn("Rule A2", py_agents.read_text())
+        self.assertIn("pytest -q", py_agents.read_text())
+
+    def test_single_language_root_embed_and_invalid_lang_rejection(self):
+        coding_dir = self.root / "templates" / "coding"
+        coding_dir.mkdir(parents=True)
+        (coding_dir / "typescript.md").write_text(
+            "<!-- coding:typescript:managed:start -->\n# TS Contract\n<!-- coding:typescript:managed:end -->\n",
+            encoding="utf-8",
+        )
+        changed = initialize.initialize(self.root, *self.values, langs=("typescript=.",))
+        self.assertIn("AGENTS.md", changed)
+        root_agents = (self.root / "AGENTS.md").read_text()
+        self.assertIn("# project\n\nA new service", root_agents)
+        self.assertIn("<!-- coding:typescript:managed:start -->", root_agents)
+        self.assertEqual(initialize.initialize(self.root, *self.values, langs=("typescript=.",)), [])
+
+        for bad_spec in ("unknown", "typescript=../outside", "typescript=/abs"):
+            with self.subTest(bad_spec=bad_spec):
+                with self.assertRaises(ValueError):
+                    initialize.initialize(self.root, *self.values, langs=(bad_spec,))
+
+    def test_existing_initialized_repo_migrates_pristine_whitepaper_seed(self):
+        # Simulate a repository initialized before WHITEPAPER.md existed, then importing the new seed.
+        initialize.initialize(self.root, *self.values)
+        whitepaper = self.root / "WHITEPAPER.md"
+        seed_block = next(entry for entry in initialize.blocks(None) if entry[0] == "WHITEPAPER.md")
+        whitepaper.write_text(f"{seed_block[1]}\n{seed_block[3]}\n{seed_block[2]}\n\n## Thesis\nDraft\n")
+
+        coding_dir = self.root / "templates" / "coding"
+        coding_dir.mkdir(parents=True)
+        (coding_dir / "python.md").write_text(
+            "<!-- coding:python:managed:start -->\n# Python Contract\n<!-- coding:python:managed:end -->\n",
+            encoding="utf-8",
+        )
+        changed = initialize.initialize(self.root, *self.values, langs=("python",))
+        self.assertIn("WHITEPAPER.md", changed)
+        self.assertIn("src/AGENTS.md", changed)
+        self.assertIn("# project\n\nA new service", whitepaper.read_text())
+        self.assertIn("## Thesis\nDraft", whitepaper.read_text())
+
+        # Custom founder edits inside WHITEPAPER.md's managed block still fail closed.
+        whitepaper.write_text(whitepaper.read_text().replace("A new service", "Custom tagline"))
+        with self.assertRaisesRegex(ValueError, "Preserve local edits in WHITEPAPER.md"):
+            initialize.initialize(self.root, *self.values, langs=("python",))
 
     def test_conflict_or_wrong_remote_is_read_only(self):
         with self.assertRaises(ValueError):

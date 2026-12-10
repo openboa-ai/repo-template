@@ -35,12 +35,18 @@ product, strategy, UX, scope, or structural fork.
   locking transient tech limits into durable foundations.
 <!-- taste:managed:end -->
 
+## Governing Hierarchy & Strict Precedence Order
+
+Every design, specification, code edit, and verification gate in this repository follows one strict top-down precedence order (higher layers always govern lower layers):
+
+1. **[TASTE.md](TASTE.md)** — *Operating Mental Model* (how we interrogate premises, cut to the atomic floor, and judge trade-offs).
+2. **[WHITEPAPER.md](WHITEPAPER.md)** — *Purpose & Vision* (this project's permanent North Star: premise, thesis, product laws, and explicit non-goals). **Mandatory Gate:** If `WHITEPAPER.md` still contains its starter draft callout (`<!-- starter:whitepaper-draft -->`), STOP before designing product architecture, schemas, or features and draft/confirm `WHITEPAPER.md` with the founder first.
+3. **[PRINCIPLES.md](PRINCIPLES.md)** — *Universal System & Software Design Principles* (language- and stack-agnostic HLD, LLD, and AI-Native SDLC laws).
+4. **Scoped Language Contracts, Repository Specifications & Executable Gates** — Materialize applicable language contracts from [`templates/coding/`](templates/coding/README.md) into directory-scoped `AGENTS.md` files (wrapped in `<!-- coding:<lang>:managed:start/end -->`), paired with owning subsystem specifications, executable linter/typecheck configs, AST architecture guards, and boundary tests.
+
 ## Repository Specifications & Development Workflow
 
-- Read this repository's owning specifications (`Intent -> Master Spec -> Scoped Change Spec`) and
-  downstream discipline/engineering standards (`docs/engineering/philosophy.md`) before making
-  non-trivial changes.
-- For implementation changes, verify behavioral outcomes independently across normal, denied,
-  concurrency, and failure/recovery paths.
-- Describe OpenBoa's own requirements, design decisions, and verification evidence directly; never
-  commit external research provenance, competitor comparisons, or internal non-repo notes.
+- Read this repository's owning specifications (`WHITEPAPER.md` -> master/subsystem specs -> scoped change spec) before mutating code, configuration, or CI.
+- Keep documentation, contracts, implementation, and tests in strict 1:1 parity in the same PR. Never duplicate concrete linter or compiler flags in prose—executable config files and AST guards are the single source of truth.
+- Verify behavioral outcomes independently across normal, denied, concurrency, and failure/recovery paths.
+- Describe OpenBoa's own requirements, design decisions, and verification evidence directly; never commit external research provenance, competitor comparisons, or internal non-repo notes.

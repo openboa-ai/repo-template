@@ -3,14 +3,14 @@
 ## Create and initialize
 
 1. Choose **Use this template** on the template's GitHub page. Select the destination owner, name and visibility. Copy the default branch only. Clone the new repository, create a topic branch, and work from its root.
-2. Preview the project-specific files. Replace the example destination, description and existing reviewer with your values. Use `--default-branch` if the destination uses a branch other than `main`.
+2. Preview the project-specific files. Replace the example destination, description and existing reviewer with your values. Use `--default-branch` if the destination uses a branch other than `main`, and pass one or more `--lang <language>[=<target-dir>]` flags (see [Language coding templates](../templates/coding/README.md)) to materialize directory-scoped coding contracts (for example, `--lang python` writes `src/AGENTS.md`, `--lang typescript=apps/client` writes `apps/client/AGENTS.md`, and `--lang typescript=.` embeds into root `AGENTS.md`).
 
    ```sh
-   python3 tools/initialize.py --repo example-org/my-service --description "A job scheduler" --reviewer @maintainer --dry-run
-   python3 tools/initialize.py --repo example-org/my-service --description "A job scheduler" --reviewer @maintainer
+   python3 tools/initialize.py --repo example-org/my-service --description "A job scheduler" --reviewer @maintainer --lang python --dry-run
+   python3 tools/initialize.py --repo example-org/my-service --description "A job scheduler" --reviewer @maintainer --lang python
    ```
 
-   The reviewer must already have write access. The initializer updates marked sections, the workflow's branch filters and `.github/starter.json`. It checks the origin, preserves text outside its markers, and stops on a conflicting edit. Review the diff and open a PR. The generated seed initially contains the template source's reviewer. Set the intended reviewer before enrolling the destination. The generic reporting link explains how to open the destination's Security tab until initialization replaces it.
+   The reviewer must already have write access. The initializer updates marked sections in `README.md`, `AGENTS.md`, `WHITEPAPER.md`, `SECURITY.md`, `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/config.yml`, the workflow's branch filters, any selected language `AGENTS.md` managed blocks, and `.github/starter.json`. It checks the origin, preserves text outside its markers, and stops on a conflicting edit. Before designing architecture or features, author and approve `WHITEPAPER.md` (removing the `<!-- starter:whitepaper-draft -->` callout) and review the diff in a PR. The generated seed initially contains the template source's reviewer. Set the intended reviewer before enrolling the destination. The generic reporting link explains how to open the destination's Security tab until initialization replaces it.
 
 3. Confirm that source branch protection and GitHub Actions are supported for the destination's visibility and plan. New public repositories on GitHub Free for organizations support the branch rules used here. Private repositories on that plan require a separate decision about protection. [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
 
