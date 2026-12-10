@@ -47,14 +47,15 @@ def blocks(meta):
     )
 
 
-def managed_block(text, start, end, previous, wanted, filename):
+def managed_block(text, start, end, previous, wanted, filename, *, extra_allowed=()):
     lines = text.splitlines(keepends=True)
     for marker in (start, end):
         if sum(line.rstrip("\r\n") == marker for line in lines) != 1:
             raise ValueError(f"Missing or ambiguous marker in {filename}")
     begin = lines.index(start + "\n")
     finish = lines.index(end + "\n")
-    if begin >= finish or "".join(lines[begin + 1:finish]) not in (previous + "\n", wanted + "\n"):
+    allowed = {previous + "\n", wanted + "\n", *(value + "\n" for value in extra_allowed)}
+    if begin >= finish or "".join(lines[begin + 1:finish]) not in allowed:
         raise ValueError(f"Preserve local edits in {filename}. Reconcile its managed block before initializing.")
     return "".join(lines[:begin + 1]) + wanted + "\n" + "".join(lines[finish:])
 
@@ -151,11 +152,13 @@ def initialize(root, repo, description, reviewer, branch, *, langs=(), dry_run=F
         metadata["languages"] = previous["languages"]
 
     updates = {}
-    for old, new in zip(blocks(previous), blocks(metadata)):
+    seed_blocks = blocks(None)
+    for seed, old, new in zip(seed_blocks, blocks(previous), blocks(metadata)):
         filename, start, end, wanted = new
         path = regular_path(root, filename)
         original = path.read_text()
-        updated = managed_block(original, start, end, old[3], wanted, filename)
+        extra = (seed[3],) if previous and filename == "WHITEPAPER.md" else ()
+        updated = managed_block(original, start, end, old[3], wanted, filename, extra_allowed=extra)
         if updated != original:
             updates[path] = updated
 

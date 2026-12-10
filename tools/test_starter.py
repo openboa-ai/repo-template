@@ -109,6 +109,30 @@ class InitializationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     initialize.initialize(self.root, *self.values, langs=(bad_spec,))
 
+    def test_existing_initialized_repo_migrates_pristine_whitepaper_seed(self):
+        # Simulate a repository initialized before WHITEPAPER.md existed, then importing the new seed.
+        initialize.initialize(self.root, *self.values)
+        whitepaper = self.root / "WHITEPAPER.md"
+        seed_block = next(entry for entry in initialize.blocks(None) if entry[0] == "WHITEPAPER.md")
+        whitepaper.write_text(f"{seed_block[1]}\n{seed_block[3]}\n{seed_block[2]}\n\n## Thesis\nDraft\n")
+
+        coding_dir = self.root / "templates" / "coding"
+        coding_dir.mkdir(parents=True)
+        (coding_dir / "python.md").write_text(
+            "<!-- coding:python:managed:start -->\n# Python Contract\n<!-- coding:python:managed:end -->\n",
+            encoding="utf-8",
+        )
+        changed = initialize.initialize(self.root, *self.values, langs=("python",))
+        self.assertIn("WHITEPAPER.md", changed)
+        self.assertIn("src/AGENTS.md", changed)
+        self.assertIn("# project\n\nA new service", whitepaper.read_text())
+        self.assertIn("## Thesis\nDraft", whitepaper.read_text())
+
+        # Custom founder edits inside WHITEPAPER.md's managed block still fail closed.
+        whitepaper.write_text(whitepaper.read_text().replace("A new service", "Custom tagline"))
+        with self.assertRaisesRegex(ValueError, "Preserve local edits in WHITEPAPER.md"):
+            initialize.initialize(self.root, *self.values, langs=("python",))
+
     def test_conflict_or_wrong_remote_is_read_only(self):
         with self.assertRaises(ValueError):
             initialize.initialize(self.root, "example/wrong", *self.values[1:])
