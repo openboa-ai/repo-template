@@ -8,13 +8,19 @@ import stat
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 SEED_NAME = "Repository starter"
 SEED_DESCRIPTION = "A starting point for projects with pull-request checks, secret scanning and repeatable GitHub settings."
 HELP = "https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability"
 OWNER_PATHS = ("/.github/", "/.gitattributes", "/.gitleaks*", "/SECURITY.md", "/tools/")
 STATE = ".github/starter.json"
+CODING_TEMPLATES_DIR = Path("templates/coding")
+SCOPED_VERIFICATION_STUB = (
+    "\n---\n\n"
+    "## Scoped Verification (This Repository)\n\n"
+    "Add this repository's concrete format, lint, typecheck, and architecture verification commands below.\n"
+)
 
 
 def regular_path(root, relative):
@@ -34,6 +40,7 @@ def blocks(meta):
     return (
         ("README.md", "<!-- starter:project -->", "<!-- /starter:project -->", f"# {name}\n\n{description}"),
         ("AGENTS.md", "<!-- starter:project -->", "<!-- /starter:project -->", f"# {name}\n\n{description}"),
+        ("WHITEPAPER.md", "<!-- starter:project -->", "<!-- /starter:project -->", f"# {name}\n\n{description}"),
         ("SECURITY.md", "<!-- starter:report -->", "<!-- /starter:report -->", report),
         (".github/CODEOWNERS", "# starter:owners", "# /starter:owners", "\n".join(f"{p} {owner}" for p in OWNER_PATHS)),
         (".github/ISSUE_TEMPLATE/config.yml", "    # starter:report", "    # /starter:report", "    url: " + url),
@@ -52,7 +59,58 @@ def managed_block(text, start, end, previous, wanted, filename):
     return "".join(lines[:begin + 1]) + wanted + "\n" + "".join(lines[finish:])
 
 
-def initialize(root, repo, description, reviewer, branch, *, dry_run=False):
+def parse_lang_spec(spec):
+    lang, sep, raw_dir = spec.partition("=")
+    lang = lang.strip().lower()
+    if not re.fullmatch(r"[a-z][a-z0-9_-]*", lang):
+        raise ValueError(f"Invalid language identifier: {spec!r}")
+    if not sep:
+        return lang, "src"
+    cleaned = raw_dir.strip()
+    if cleaned in ("", "."):
+        return lang, "."
+    posix = PurePosixPath(cleaned)
+    if posix.is_absolute() or any(part in ("", ".", "..") for part in posix.parts):
+        raise ValueError(f"Target directory must be a clean relative path inside the repository: {spec!r}")
+    return lang, posix.as_posix()
+
+
+def load_coding_contract(root, lang):
+    templates_root = (root / CODING_TEMPLATES_DIR).resolve()
+    template_path = (templates_root / f"{lang}.md").resolve()
+    if template_path.parent != templates_root or not template_path.is_file():
+        available = sorted(
+            p.stem for p in templates_root.glob("*.md") if p.name != "README.md"
+        ) if templates_root.is_dir() else []
+        raise ValueError(f"Unknown language template {lang!r}. Available: {', '.join(available) or 'none'}")
+    text = template_path.read_text(encoding="utf-8")
+    start = f"<!-- coding:{lang}:managed:start -->"
+    end = f"<!-- coding:{lang}:managed:end -->"
+    lines = text.splitlines(keepends=True)
+    if sum(line.rstrip("\r\n") == start for line in lines) != 1 or sum(line.rstrip("\r\n") == end for line in lines) != 1:
+        raise ValueError(f"Coding template {template_path.relative_to(root)} must contain exactly one managed block.")
+    begin = lines.index(start + "\n")
+    finish = lines.index(end + "\n")
+    if begin >= finish:
+        raise ValueError(f"Malformed managed block markers in {template_path.relative_to(root)}")
+    return start, end, "".join(lines[begin:finish + 1])
+
+
+def apply_coding_contract(existing_text, start, end, block_text, rel_filename):
+    if existing_text is None:
+        return block_text + SCOPED_VERIFICATION_STUB
+    lines = existing_text.splitlines(keepends=True)
+    starts = [i for i, line in enumerate(lines) if line.rstrip("\r\n") == start]
+    ends = [i for i, line in enumerate(lines) if line.rstrip("\r\n") == end]
+    if not starts and not ends:
+        sep = "\n\n" if existing_text.endswith("\n") else "\n\n"
+        return existing_text.rstrip("\n") + sep + block_text
+    if len(starts) != 1 or len(ends) != 1 or starts[0] >= ends[0]:
+        raise ValueError(f"Malformed managed coding block in {rel_filename}")
+    return "".join(lines[:starts[0]]) + block_text + "".join(lines[ends[0] + 1:])
+
+
+def initialize(root, repo, description, reviewer, branch, *, langs=(), dry_run=False):
     root = root.resolve()
     def git(*args):
         return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
@@ -71,11 +129,27 @@ def initialize(root, repo, description, reviewer, branch, *, dry_run=False):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./-]*", branch):
         raise ValueError("Use a literal default branch name.")
     git("check-ref-format", "--branch", branch)
+
+    parsed_langs = []
+    seen_langs = set()
+    for spec in langs:
+        lang, target_dir = parse_lang_spec(spec)
+        if lang in seen_langs:
+            raise ValueError(f"Duplicate language specification for {lang!r}")
+        seen_langs.add(lang)
+        parsed_langs.append((lang, target_dir))
+    normalized_lang_specs = sorted(f"{lang}={target_dir}" for lang, target_dir in parsed_langs)
+
     metadata = {"repo": repo, "description": description, "reviewer": reviewer, "default_branch": branch, "starter_version": 1}
     state = regular_path(root, STATE)
     previous = json.loads(state.read_text()) if state.exists() else None
     if previous and (previous["repo"].lower() != repo.lower() or previous.get("starter_version") != 1):
         raise ValueError("Existing starter metadata belongs to another repository or version.")
+    if normalized_lang_specs:
+        metadata["languages"] = normalized_lang_specs
+    elif previous and "languages" in previous:
+        metadata["languages"] = previous["languages"]
+
     updates = {}
     for old, new in zip(blocks(previous), blocks(metadata)):
         filename, start, end, wanted = new
@@ -84,6 +158,25 @@ def initialize(root, repo, description, reviewer, branch, *, dry_run=False):
         updated = managed_block(original, start, end, old[3], wanted, filename)
         if updated != original:
             updates[path] = updated
+
+    for lang, target_dir in parsed_langs:
+        start, end, block_text = load_coding_contract(root, lang)
+        rel_target = "AGENTS.md" if target_dir == "." else f"{target_dir}/AGENTS.md"
+        dest_path = (root / rel_target).resolve()
+        if not str(dest_path).startswith(str(root) + os.sep):
+            raise ValueError(f"Target path escapes repository root: {rel_target}")
+        if dest_path.exists() and not dest_path.is_file():
+            raise ValueError(f"Expected a regular project file: {rel_target}")
+        current = updates.get(dest_path)
+        if current is None:
+            current = dest_path.read_text(encoding="utf-8") if dest_path.exists() else None
+        updated = apply_coding_contract(current, start, end, block_text, rel_target)
+        original_disk = dest_path.read_text(encoding="utf-8") if dest_path.exists() else None
+        if updated != original_disk:
+            updates[dest_path] = updated
+        elif dest_path in updates:
+            del updates[dest_path]
+
     workflow = regular_path(root, ".github/workflows/repository.yml")
     original = workflow.read_text()
     old_branch = previous["default_branch"] if previous else "main"
@@ -99,6 +192,7 @@ def initialize(root, repo, description, reviewer, branch, *, dry_run=False):
         updates[state] = json.dumps(metadata, indent=2, ensure_ascii=False) + "\n"
     if not dry_run:
         for path, updated in updates.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
                 tmp.write(updated)
             mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o644
@@ -113,11 +207,25 @@ if __name__ == "__main__":
     parser.add_argument("--description", required=True)
     parser.add_argument("--reviewer", required=True)
     parser.add_argument("--default-branch", default="main")
+    parser.add_argument(
+        "--lang",
+        action="append",
+        default=[],
+        help="Language coding contract to materialize as '<lang>' (default dir: src) or '<lang>=<target-dir>' (use '.' for root AGENTS.md). Repeatable.",
+    )
     parser.add_argument("--path", type=Path, default=Path.cwd())
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     try:
-        files = initialize(args.path, args.repo, args.description, args.reviewer, args.default_branch, dry_run=args.dry_run)
+        files = initialize(
+            args.path,
+            args.repo,
+            args.description,
+            args.reviewer,
+            args.default_branch,
+            langs=args.lang,
+            dry_run=args.dry_run,
+        )
         print(json.dumps({"changed_files": files, "dry_run": args.dry_run}, indent=2))
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
