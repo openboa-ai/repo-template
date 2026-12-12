@@ -1,0 +1,36 @@
+# Add this job to `.github/workflows/repository.yml`, expose `run_python` from `naming`,
+# list `product` in `required.needs`, and require:
+#   [[ ("$RUN_PYTHON" == false && "$PRODUCT" == skipped) || ("$RUN_PYTHON" == true && "$PRODUCT" == success) ]]
+#
+# Uses SHA-pinned `astral-sh/setup-uv` with locked `uv.lock` (fast cached install).
+# If your repository uses `requirements-dev.lock` instead of `uv.lock`, swap `uv sync --locked`
+# for `uv pip install --require-hashes -r requirements-dev.lock && uv pip install --no-build-isolation --no-deps .`.
+
+  product:
+    name: Product checks
+    needs: naming
+    if: ${{ needs.naming.outputs.run_python == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Install locked environment
+        run: uv sync --locked --all-groups
+      - name: Run format, lint, strict typecheck, architecture, and boundary tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run ruff format --check src tests
+          uv run ruff check src tests
+          uv run mypy --strict src tests
+          # Optional when configured in pyproject.toml:
+          # uv run lint-imports
+          # uv run deptry src
+          uv run pytest -q tests

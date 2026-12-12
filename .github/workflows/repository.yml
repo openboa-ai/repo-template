@@ -3,7 +3,7 @@ name: Repository checks
 on:
   pull_request:
     branches: ["main"]  # starter-default-branch
-    types: [opened, reopened, synchronize, edited, ready_for_review]
+    types: [opened, reopened, synchronize, edited, ready_for_review, labeled, unlabeled]
   push:
     branches: ["main"]  # starter-default-branch
 
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Run required repository tests
@@ -39,19 +39,38 @@ jobs:
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - name: Get verified tool installers
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: openboa-ai/.github
           ref: 0d6bb15e85183386857bbee873826e85893b7cd6
           persist-credentials: false
           path: controls
       - name: Get candidate history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.HEAD_SHA }}
           fetch-depth: 0
           persist-credentials: false
           path: candidate
+      - name: Get trusted PR budget script from base
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          path: base-repo
+      - name: Check PR batch budget and contract
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f base-repo/.github/scripts/check_pr_budget.py ]]; then
+            script=base-repo/.github/scripts/check_pr_budget.py
+          else
+            script=candidate/.github/scripts/check_pr_budget.py
+          fi
+          python3 -I "$script" --repo candidate --base "$BASE_SHA" --head "$HEAD_SHA"
       - name: Check changed lines
         shell: bash
         run: |
@@ -85,6 +104,20 @@ jobs:
             [[ -f "$file" && ! -L "$file" ]]
             actionlint -config-file "$config" -shellcheck= -pyflakes= - < "$file"
           done
+      - name: Prepare trusted zizmor configuration
+        shell: bash
+        run: |
+          printf 'rules: {}\n' > "$RUNNER_TEMP/zizmor.yml"
+      - name: Audit GitHub Actions security with zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: candidate/.github/workflows
+          config: ${{ runner.temp }}/zizmor.yml
+          collect: all
+          strict-collection: "true"
+          online-audits: "false"
+          advanced-security: "false"
+          annotations: "true"
       - name: Scan reachable history and the working directory
         shell: bash
         run: |
