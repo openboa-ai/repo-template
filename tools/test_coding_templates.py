@@ -83,6 +83,17 @@ class CodingTemplatesTests(unittest.TestCase):
         self.assertIn("google/osv-scanner-action/osv-scanner-action@", sec_snippet)
         self.assertIn("--allow-no-lockfiles", sec_snippet)
 
+        py_snippet = (
+            REPO_ROOT / "templates" / "workflows" / "python-jobs.yml.snippet"
+        ).read_text(encoding="utf-8")
+        self.assertIn("--junitxml=", py_snippet)
+        self.assertIn("skipped > 0", py_snippet)
+
+        ts_arch = (CODING_DIR / "typescript-architecture.test.ts").read_text(encoding="utf-8")
+        self.assertIn("ts.getLeadingCommentRanges", ts_arch)
+        self.assertIn("LAYER_RANK", ts_arch)
+        self.assertNotIn("ts.createScanner", ts_arch)
+
     def test_python_architecture_template_catches_adversarial_bypasses(self) -> None:
         mod = _load_python_arch_template()
         with tempfile.TemporaryDirectory() as tmp:

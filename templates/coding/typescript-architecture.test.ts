@@ -95,17 +95,82 @@ function collectImportSpecifiers(sf: ts.SourceFile): Array<{ line: number; speci
   return specs;
 }
 
-function resolveFeatureTarget(filePath: string, specifier: string): string | null {
-  if (specifier.startsWith("@/features/")) {
-    return specifier.slice("@/features/".length).split("/")[0] ?? null;
+const LAYER_RANK: Readonly<Record<string, number>> = {
+  api: 0,
+  shared: 1,
+  features: 2,
+  app: 3,
+};
+
+function resolveSrcRelative(filePath: string, specifier: string): string | null {
+  if (specifier.startsWith("@/")) {
+    return specifier.slice(2);
   }
   if (!specifier.startsWith(".")) {
     return null;
   }
   const resolved = path.resolve(path.dirname(filePath), specifier);
   const relative = path.relative(SRC_ROOT, resolved).split(path.sep).join("/");
-  const match = /^features\/([^/]+)(?:\/|$)/.exec(relative);
-  return match?.[1] ?? null;
+  return relative.startsWith("..") ? null : relative;
+}
+
+function parseLayer(relative: string): { layer: string; feature: string | null } | null {
+  const first = relative.split("/")[0];
+  if (!first || !Object.hasOwn(LAYER_RANK, first)) {
+    return null;
+  }
+  if (first === "features") {
+    const match = /^features\/([^/]+)(?:\/|$)/.exec(relative);
+    return { layer: "features", feature: match?.[1] ?? null };
+  }
+  return { layer: first, feature: null };
+}
+
+function collectParserComments(content: string, sf: ts.SourceFile): ts.CommentRange[] {
+  const nonCommentSpans: Array<[number, number]> = [];
+  visitAst(sf, (node) => {
+    if (
+      ts.isJsxText(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isStringLiteral(node) ||
+      ts.isRegularExpressionLiteral(node)
+    ) {
+      const start = ts.isJsxText(node) ? node.getFullStart() : node.getStart(sf);
+      nonCommentSpans.push([start, node.getEnd()]);
+    }
+  });
+  const isInsideLiteralOrJsxText = (pos: number): boolean =>
+    nonCommentSpans.some(([start, end]) => pos >= start && pos < end);
+
+  const seen = new Map<number, ts.CommentRange>();
+  const record = (ranges: readonly ts.CommentRange[] | undefined): void => {
+    if (!ranges) {
+      return;
+    }
+    for (const range of ranges) {
+      if (!seen.has(range.pos) && !isInsideLiteralOrJsxText(range.pos)) {
+        seen.set(range.pos, range);
+      }
+    }
+  };
+  visitAst(sf, (node) => {
+    if (ts.isJsxText(node)) {
+      return;
+    }
+    record(ts.getLeadingCommentRanges(content, node.getFullStart()));
+    record(ts.getTrailingCommentRanges(content, node.getEnd()));
+    // Also inspect empty JSX expression containers containing block comments
+    if (ts.isJsxExpression(node) && !node.expression) {
+      const innerPos = node.getStart(sf) + 1;
+      record(ts.getLeadingCommentRanges(content, innerPos));
+      record(ts.getTrailingCommentRanges(content, innerPos));
+    }
+  });
+  record(ts.getLeadingCommentRanges(content, sf.endOfFileToken.getFullStart()));
+  return [...seen.values()].sort((a, b) => a.pos - b.pos);
 }
 
 function isCustomCssProperty(prop: ts.ObjectLiteralElementLike): boolean {
@@ -145,25 +210,13 @@ describe("TypeScript architecture fitness", () => {
     const violations: string[] = [];
     for (const file of prodFiles) {
       const { content, sf } = parseSource(file);
-      const scanner = ts.createScanner(
-        ts.ScriptTarget.Latest,
-        false,
-        ts.LanguageVariant.JSX,
-        content,
-      );
-      while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken) {
-        const token = scanner.getToken();
-        if (
-          token === ts.SyntaxKind.SingleLineCommentTrivia ||
-          token === ts.SyntaxKind.MultiLineCommentTrivia
-        ) {
-          const text = scanner.getTokenText();
-          if (SUPPRESSION_PATTERN.test(text)) {
-            violations.push(
-              `${rel(file)}:${lineOf(sf, scanner.getTokenStart())}: [Principle #1] lint/type ` +
-                "suppression comment -> HOW TO FIX: Fix the root typing or lint defect directly.",
-            );
-          }
+      for (const range of collectParserComments(content, sf)) {
+        const text = content.slice(range.pos, range.end);
+        if (SUPPRESSION_PATTERN.test(text)) {
+          violations.push(
+            `${rel(file)}:${lineOf(sf, range.pos)}: [Principle #1] lint/type ` +
+              "suppression comment -> HOW TO FIX: Fix the root typing or lint defect directly.",
+          );
         }
       }
     }
@@ -261,22 +314,41 @@ describe("TypeScript architecture fitness", () => {
     expect(violations).toEqual([]);
   });
 
-  it("prevents cross-feature imports under src/features/*", () => {
+  it("enforces unidirectional layer DAG (app -> features/* -> shared -> api) and feature isolation", () => {
     const violations: string[] = [];
     for (const file of prodFiles) {
       const relative = rel(file);
-      const ownerMatch = /^features\/([^/]+)\//.exec(relative);
-      if (!ownerMatch?.[1]) {
+      const source = parseLayer(relative);
+      if (!source) {
         continue;
       }
-      const ownerFeature = ownerMatch[1];
+      const sourceRank = LAYER_RANK[source.layer] ?? 0;
       const { sf } = parseSource(file);
       for (const { line, specifier } of collectImportSpecifiers(sf)) {
-        const target = resolveFeatureTarget(file, specifier);
-        if (target && target !== ownerFeature) {
+        const targetRel = resolveSrcRelative(file, specifier);
+        if (!targetRel) {
+          continue;
+        }
+        const target = parseLayer(targetRel);
+        if (!target) {
+          continue;
+        }
+        const targetRank = LAYER_RANK[target.layer] ?? 0;
+        if (targetRank > sourceRank) {
+          violations.push(
+            `${relative}:${line}: [Principle #3] upward layer import '${source.layer}/' -> ` +
+              `'${target.layer}/' -> HOW TO FIX: Keep dependencies unidirectional (app -> features -> shared -> api).`,
+          );
+        } else if (
+          source.layer === "features" &&
+          target.layer === "features" &&
+          source.feature &&
+          target.feature &&
+          source.feature !== target.feature
+        ) {
           violations.push(
             `${relative}:${line}: [Principle #3] cross-feature import from ` +
-              `'features/${target}' -> HOW TO FIX: Move shared contracts to src/shared/.`,
+              `'features/${target.feature}' -> HOW TO FIX: Move shared contracts to src/shared/.`,
           );
         }
       }
