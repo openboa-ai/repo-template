@@ -28,10 +28,13 @@ class CodingTemplatesTests(unittest.TestCase):
         pyproject = tomllib.loads(
             (CODING_DIR / "python-pyproject.toml").read_text(encoding="utf-8")
         )
-        self.assertEqual(pyproject["tool"]["ruff"]["lint"]["pylint"]["max-statements"], 40)
+        pylint_cfg = pyproject["tool"]["ruff"]["lint"]["pylint"]
+        self.assertEqual(pylint_cfg["max-branches"], 12)
+        self.assertNotIn("max-statements", pylint_cfg)
         self.assertEqual(pyproject["tool"]["ruff"]["lint"]["mccabe"]["max-complexity"], 10)
         ruff_select = set(pyproject["tool"]["ruff"]["lint"]["select"])
         self.assertTrue({"PGH003", "PGH004", "PT", "TID252", "BLE001"} <= ruff_select)
+        self.assertFalse({"PLR0913", "PLR0915"} & ruff_select)
         self.assertTrue(pyproject["tool"]["mypy"]["strict"])
 
         tsconfig = json.loads((CODING_DIR / "typescript-tsconfig.json").read_text(encoding="utf-8"))
