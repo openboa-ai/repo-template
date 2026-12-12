@@ -24,7 +24,7 @@
 
 ## 3. Focused Functions, Cohesive Modules & Clean Telemetry *(Principles 4, 6, 7)*
 
-- **Focused Functions & Cohesive Modules:** Keep functions concise (`cyclomatic_complexity <= 10`, `function_body_length <= 50`) and production source files cohesive and bounded (`<= 550` LOC tripwire in `Sources/`; document any genuine deep-module exception explicitly rather than creating shallow pass-through files).
+- **Focused Functions & Cohesive Modules:** Keep functions concise and modules cohesive, enforcing complexity limits authoritatively in `.swiftlint.yml` (`cyclomatic_complexity`, `function_body_length`) rather than hardcoding numeric thresholds or per-file line ceilings in prose. Decompose multi-concern files along real domain seams rather than creating shallow pass-through files.
 - **Structured Logging & Honest Errors:** Forbid `print()` in production code—use structured `OSLog` / `Logger` with explicit privacy annotations (never log raw tokens or secrets). Never swallow errors in empty `catch {}` blocks or coerce missing values to synthetic `0`.
 - **Zero Suppression Escape Hatches:** Fix root typing, concurrency, and lint defects directly; forbid inline `swiftlint:disable` comments in production sources.
 
@@ -34,6 +34,6 @@
 
 Every Swift repository enforces this contract through one automated local/CI command combining:
 1. **Format, Lint & Strict Build (`swiftformat`, `.swiftlint.yml`):** Zero warnings (`swiftlint --strict`), Swift 6 strict concurrency build, and clean formatting.
-2. **Structural & Layer Boundary Checks:** Enforce pure-core import isolation, `<= 550` LOC cohesive modules, zero `print()`, and zero `swiftlint:disable` suppressions.
+2. **Structural & Layer Boundary Checks:** Enforce pure-core import isolation, zero `print()`, and zero `swiftlint:disable` suppressions.
 3. **Public-Boundary & Runtime Verification:** Deterministic `swift test` / Swift Testing suites across normal, denied, concurrent, and recovery paths (plus simulator/device runtime verification when shipping UI).
 <!-- coding:swift:managed:end -->
