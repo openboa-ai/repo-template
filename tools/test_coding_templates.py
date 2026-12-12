@@ -23,6 +23,9 @@ class CodingTemplatesTests(unittest.TestCase):
                 start, end, block = initialize.load_coding_contract(REPO_ROOT, lang)
                 self.assertTrue(block.startswith(start))
                 self.assertTrue(block.rstrip("\r\n").endswith(end))
+                self.assertNotIn("PLR0915", block)
+                self.assertNotIn("DEEP_MODULE_EXCEPTIONS", block)
+                self.assertNotIn("<= 550", block)
 
     def test_starter_configs_parse_cleanly(self) -> None:
         pyproject = tomllib.loads(
