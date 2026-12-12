@@ -1,11 +1,18 @@
 # Language Coding Contract Templates
 
-Canonical, project- and framework-agnostic coding contracts derived from root [`PRINCIPLES.md`](../../PRINCIPLES.md).
+Canonical, project- and framework-agnostic coding contracts and copy-ready native floor tool configs derived from root [`PRINCIPLES.md`](../../PRINCIPLES.md).
 
-## Available Contracts
+## Available Contracts & Native Floor Configs
 
 - **[Python](python.md)** (`<!-- coding:python:managed:start/end -->`)
+  - Starter Ruff / Mypy / Pytest / `import-linter` / `deptry` config: [`python-pyproject.toml`](python-pyproject.toml)
 - **[TypeScript](typescript.md)** (`<!-- coding:typescript:managed:start/end -->`)
+  - Starter strict compiler config: [`typescript-tsconfig.json`](typescript-tsconfig.json)
+  - Starter Biome 2.x linter/formatter config: [`typescript-biome.json`](typescript-biome.json)
+- **[Swift](swift.md)** (`<!-- coding:swift:managed:start/end -->`)
+  - Starter SwiftLint config: [`swift-swiftlint.yml`](swift-swiftlint.yml)
+
+Repository-specific structural/AST fitness tests belong inside each product repository where its domain layout and invariants live. For SHA-pinned CI and security workflow snippets, see [`templates/workflows/`](../workflows/README.md); for local polyglot Git hooks, see [`templates/hooks/lefthook.yml`](../hooks/lefthook.yml).
 
 ## Placement Rule (Deterministic Auto-Loading)
 
@@ -25,8 +32,8 @@ python3 tools/initialize.py --repo example-org/my-service --description "A job s
 # Multi-language repository
 python3 tools/initialize.py --repo example-org/my-app --description "A full-stack app" --reviewer @maintainer --lang python=src --lang typescript=apps/client
 
-# Single-language monorepo embedded directly into root AGENTS.md
-python3 tools/initialize.py --repo example-org/my-ui --description "A UI kit" --reviewer @maintainer --lang typescript=.
+# Swift package or Apple app
+python3 tools/initialize.py --repo example-org/my-ios-app --description "A native app" --reviewer @maintainer --lang swift=Sources
 ```
 
 Keep each contract inside its `<!-- coding:<lang>:managed:start/end -->` markers untouched so future updates from `repo-template` sync cleanly while preserving repository-specific verification commands outside the markers.
