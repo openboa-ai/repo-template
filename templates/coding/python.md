@@ -3,7 +3,7 @@
 
 *Language-Specific Coding Rules & Mechanically Verifiable Gates Derived from root `PRINCIPLES.md`*
 
-> This contract is **project- and framework-agnostic**—reusable across any Python repository. Concrete linter, type-checker, and formatter options live authoritatively in each repository's `pyproject.toml` and executable AST fitness guards (seeded from `templates/coding/python-pyproject.toml` and `templates/coding/python-test_architecture.py`).
+> This contract is **project- and framework-agnostic**—reusable across any Python repository. Concrete linter, type-checker, and formatter options live authoritatively in each repository's `pyproject.toml` (seeded from `templates/coding/python-pyproject.toml`) plus any domain-specific structural tests owned by that repository.
 
 ---
 

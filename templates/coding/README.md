@@ -1,20 +1,18 @@
 # Language Coding Contract Templates
 
-Canonical, project- and framework-agnostic coding contracts and copy-ready executable verification starters derived from root [`PRINCIPLES.md`](../../PRINCIPLES.md).
+Canonical, project- and framework-agnostic coding contracts and copy-ready native floor tool configs derived from root [`PRINCIPLES.md`](../../PRINCIPLES.md).
 
-## Available Contracts & Executable Starter Kits
+## Available Contracts & Native Floor Configs
 
 - **[Python](python.md)** (`<!-- coding:python:managed:start/end -->`)
-  - Starter Ruff / Mypy / Pytest config: [`python-pyproject.toml`](python-pyproject.toml)
-  - Starter self-teaching AST fitness suite: [`python-test_architecture.py`](python-test_architecture.py)
+  - Starter Ruff / Mypy / Pytest / `import-linter` / `deptry` config: [`python-pyproject.toml`](python-pyproject.toml)
 - **[TypeScript](typescript.md)** (`<!-- coding:typescript:managed:start/end -->`)
   - Starter strict compiler config: [`typescript-tsconfig.json`](typescript-tsconfig.json)
   - Starter Biome 2.x linter/formatter config: [`typescript-biome.json`](typescript-biome.json)
-  - Starter self-teaching structural fitness suite: [`typescript-architecture.test.ts`](typescript-architecture.test.ts)
 - **[Swift](swift.md)** (`<!-- coding:swift:managed:start/end -->`)
   - Starter SwiftLint config: [`swift-swiftlint.yml`](swift-swiftlint.yml)
 
-For SHA-pinned reusable GitHub Actions CI jobs matching these stacks, see [`templates/workflows/`](../workflows/README.md).
+Repository-specific structural/AST fitness tests belong inside each product repository where its domain layout and invariants live. For SHA-pinned CI and security workflow snippets, see [`templates/workflows/`](../workflows/README.md); for local polyglot Git hooks, see [`templates/hooks/lefthook.yml`](../hooks/lefthook.yml).
 
 ## Placement Rule (Deterministic Auto-Loading)
 

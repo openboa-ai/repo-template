@@ -3,7 +3,7 @@
 
 *Language-Specific Coding Rules & Mechanically Verifiable Gates Derived from root `PRINCIPLES.md`*
 
-> This contract is **project- and framework-agnostic**—reusable across any TypeScript repository (services, libraries, CLIs, or web applications). Concrete compiler and linter options live authoritatively in each repository's `tsconfig.json`, linter config, and AST fitness suite (seeded from `templates/coding/typescript-tsconfig.json`, `typescript-biome.json`, and `typescript-architecture.test.ts`).
+> This contract is **project- and framework-agnostic**—reusable across any TypeScript repository (services, libraries, CLIs, or web applications). Concrete compiler and linter options live authoritatively in each repository's `tsconfig.json` and `biome.json` (seeded from `templates/coding/typescript-tsconfig.json` and `typescript-biome.json`) plus any domain-specific structural tests owned by that repository.
 
 ---
 
