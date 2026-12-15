@@ -92,6 +92,9 @@ class CodingTemplatesTests(unittest.TestCase):
         self.assertIn("936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88", formal_snippet)
         self.assertIn("-metadir", formal_snippet)
         self.assertIn("error: Invariant violated", formal_snippet)
+        self.assertIn('\n          for obs in "${observations[@]}"; do', formal_snippet)
+        self.assertIn('\n          for mutant_step in "${mutant_steps[@]}"; do', formal_snippet)
+        self.assertIn('if [[ "${#observations[@]}" -lt 1 || "${#mutant_steps[@]}" -lt 1 ]]; then', formal_snippet)
 
 
 if __name__ == "__main__":

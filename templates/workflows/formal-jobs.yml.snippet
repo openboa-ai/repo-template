@@ -5,7 +5,7 @@
 #   [[ ("$RUN_FORMAL" == false && "$FORMAL" == skipped) || ("$RUN_FORMAL" == true && "$FORMAL" == success) ]]
 #
 # Repositories without `specs/formal/**` should NOT include this job ($0 CI overhead).
-# Both tracks enforce three anti-gaming gates:
+# Both tracks enforce three active, fail-closed anti-gaming gates:
 #   1. Clean model passes all invariants.
 #   2. Zero dead actions (final TLC -coverage block total > 0) / reached milestone observations (Quint).
 #   3. Deliberate negative mutants MUST fail specifically with a safety invariant violation
@@ -47,7 +47,16 @@
           echo "774020b648a887f511d040fd564a8223c62a996b80f8dc50ea24d8630235be51  $eval_tgz" | sha256sum -c -
           tar -xzf "$eval_tgz" -C "$eval_dir"
 
-          # Clean simulation (quint run chains parse + typecheck + simulation)
+          # Configure >= 1 milestone observation and >= 1 deliberate negative mutant matching specs/formal/protocol.qnt.
+          # Fails closed if either list is left empty.
+          observations=(reachedRecovery)
+          mutant_steps=(mutantBuggyStep)
+          if [[ "${#observations[@]}" -lt 1 || "${#mutant_steps[@]}" -lt 1 ]]; then
+            echo "Both observations and mutant_steps must be non-empty (anti-gaming gate)" >&2
+            exit 1
+          fi
+
+          # Gate 1: Clean simulation (quint run chains parse + typecheck + simulation)
           clean_out=$(npm exec --no -- quint run --backend rust --max-samples 10000 --max-steps 20 \
             --invariant allInvariants protocol.qnt 2>&1) || { printf '%s\n' "$clean_out" >&2; exit 1; }
           if ! grep -Fq "[ok] No violation found" <<<"$clean_out"; then
@@ -55,29 +64,29 @@
             exit 1
           fi
 
-          # Verify each milestone observation in a separate run (replace predicate names per repository):
-          # for obs in reachedRecovery reachedRollover; do
-          #   obs_out=$(npm exec --no -- quint run --backend rust --max-samples 5000 --max-steps 20 \
-          #     --invariant allInvariants --observation "$obs" protocol.qnt 2>&1) || { printf '%s\n' "$obs_out" >&2; exit 1; }
-          #   if ! grep -Fq "Observed $obs" <<<"$obs_out"; then
-          #     printf '%s\n' "$obs_out" >&2
-          #     exit 1
-          #   fi
-          # done
+          # Gate 2: Verify every milestone observation is reachable in its own run
+          for obs in "${observations[@]}"; do
+            obs_out=$(npm exec --no -- quint run --backend rust --max-samples 5000 --max-steps 20 \
+              --invariant allInvariants --observation "$obs" protocol.qnt 2>&1) || { printf '%s\n' "$obs_out" >&2; exit 1; }
+            if ! grep -Fq "Observed $obs" <<<"$obs_out"; then
+              printf '%s\n' "$obs_out" >&2
+              exit 1
+            fi
+          done
 
-          # Verify deliberate negative mutants fail specifically with "error: Invariant violated":
-          # for mutant_step in mutantBuggyStep; do
-          #   set +e
-          #   mutant_out=$(npm exec --no -- quint run --backend rust --max-samples 5000 --max-steps 20 \
-          #     --step "$mutant_step" --invariant allInvariants protocol.qnt 2>&1)
-          #   mutant_rc=$?
-          #   set -e
-          #   if [[ "$mutant_rc" -eq 0 ]] || ! grep -qx "error: Invariant violated" <<<"$mutant_out"; then
-          #     printf '%s\n' "$mutant_out" >&2
-          #     echo "Mutant '$mutant_step' did not fail with an invariant violation (exit=$mutant_rc)" >&2
-          #     exit 1
-          #   fi
-          # done
+          # Gate 3: Verify every deliberate negative mutant fails specifically with "error: Invariant violated"
+          for mutant_step in "${mutant_steps[@]}"; do
+            set +e
+            mutant_out=$(npm exec --no -- quint run --backend rust --max-samples 5000 --max-steps 20 \
+              --step "$mutant_step" --invariant allInvariants protocol.qnt 2>&1)
+            mutant_rc=$?
+            set -e
+            if [[ "$mutant_rc" -eq 0 ]] || ! grep -qx "error: Invariant violated" <<<"$mutant_out"; then
+              printf '%s\n' "$mutant_out" >&2
+              echo "Mutant '$mutant_step' did not fail with an invariant violation (exit=$mutant_rc)" >&2
+              exit 1
+            fi
+          done
 
       # --- Track B (Optional): Pure TLA+ with pinned SHA-256 tla2tools.jar (exhaustive BFS + coverage) ---
       # - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
