@@ -82,6 +82,17 @@ class CodingTemplatesTests(unittest.TestCase):
         self.assertIn("--junitxml=", py_snippet)
         self.assertIn("skipped > 0", py_snippet)
 
+        formal_snippet = (
+            REPO_ROOT / "templates" / "workflows" / "formal-jobs.yml.snippet"
+        ).read_text(encoding="utf-8")
+        self.assertIn("needs.naming.outputs.run_formal == 'true'", formal_snippet)
+        self.assertIn("actions/setup-node@", formal_snippet)
+        self.assertIn("actions/setup-java@", formal_snippet)
+        self.assertIn("774020b648a887f511d040fd564a8223c62a996b80f8dc50ea24d8630235be51", formal_snippet)
+        self.assertIn("936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88", formal_snippet)
+        self.assertIn("-metadir", formal_snippet)
+        self.assertIn("error: Invariant violated", formal_snippet)
+
 
 if __name__ == "__main__":
     unittest.main()

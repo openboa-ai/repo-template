@@ -14,7 +14,7 @@ Scale specification depth, verification rigor, and human review proportionally t
 |---|---|---|---|
 | **Tier 1 (Micro)** | Typos, localized docs or tests, `<= 3` files & `<= 80` lines, zero Tier-3 paths | No new spec doc; add a deterministic regression test for bugfixes. | Local `$0` gates + `check_pr_budget.py` + green CI + **0 human interrupts** (auto-merge when non-CODEOWNERS) + **skip local skeptic & remote security review**. |
 | **Tier 2 (Standard)** | Features, UI views, internal APIs, refactors within approved spec | Scoped change spec + same-change 1:1 update to evergreen `docs/`; Goldilocks reversible slice (`~400–900` added prod lines; hard cap `<= 1,000`). | Full local `$0` gates + `osv-scanner` (if deps touched) + UI visual verification (if UI) + **fast single-pass pre-push skeptic audit** + Draft-until-green **1 push -> 1 remote code review** (skip paid security review if no trust boundary touched) + auto-merge on delegated non-CODEOWNERS slices or batched milestone brief. |
-| **Tier 3 (High-Risk)** | Auth, access control, secrets, financial math, schemas, CI/CD workflows, governing docs (`TASTE`/`WHITEPAPER`/`PRINCIPLES`), or **new dependencies** | `WHITEPAPER.md` Founder Gate (for new repos/core pivots) + design/FMEA review + same-change evergreen `docs/`. | All Tier 2 + **deep adversarial reproduce-or-drop pre-push audit** + property/mutation testing (`mutmut`/`Stryker`) on core invariants + `osv-scanner` & install-time package cooldown (`safe-chain` / `uv --exclude-newer`) + SAST (`opengrep`/CodeQL) + remote **Code + Security Review** + **maintainer deep gate** (`CODEOWNERS`). |
+| **Tier 3 (High-Risk)** | Auth, access control, secrets, financial math, schemas, CI/CD workflows, governing docs (`TASTE`/`WHITEPAPER`/`PRINCIPLES`), or **new dependencies** | `WHITEPAPER.md` Founder Gate (for new repos/core pivots) + design/FMEA review + **2-of-4 Formal Model Gate** *(when combining `>= 2` of: concurrent writes to shared authoritative state, multi-store crash recovery or `UNKNOWN` external effects, irreversible financial/authority boundaries, or async multi-phase interventions -> lightweight `specs/formal/**` model `< 250 LOC` verified before coding)* + same-change evergreen `docs/`. | All Tier 2 + **deep adversarial reproduce-or-drop pre-push audit** + property/mutation testing (`mutmut`/`Stryker`) on core invariants + formal model clean/coverage/negative-mutant/conformance checks (when triggered) + `osv-scanner` & install-time package cooldown (`safe-chain` / `uv --exclude-newer`) + SAST (`opengrep`/CodeQL) + remote **Code + Security Review** + **maintainer deep gate** (`CODEOWNERS`). |
 
 ---
 
@@ -29,6 +29,7 @@ Use mature, single-binary or native tools at every layer instead of hand-rolling
 | **Supply-Chain & Anti-Slopsquatting** | Install-time package cooldown (`safe-chain` 48h age + malware intel, `uv --exclude-newer`, locked `uv sync --locked` / `npm ci`) | Workstation / CI install boundary |
 | **CI/CD Workflow Security** | `actionlint` + `zizmor` | `lefthook` + CI `Repository hygiene` |
 | **Language Static Quality & SAST** | Python: `ruff` (`S`/`PGH003`/`PGH004`/`RUF100`/`TID252`/`PLR0915`/`C901`/`PT`), `mypy --strict`, `import-linter`, `deptry`; TS/React: `tsc --noEmit`, `biome` 2.x (`noSkippedTests`/`noFocusedTests`/`noFloatingPromises`/`a11y`/GritQL), `knip`; Swift: `swiftformat`, `swiftlint --strict`; Tier-3 SAST: `opengrep` / CodeQL | Single repo `verify` command + stack CI job |
+| **Protocol & State-Machine Verification (Triggered Tier 3)** | `Quint` (`run --backend rust`, `--observation`, `ITF` MBT; optional `Apalache` SMT) or `TLA+` (`TLC -workers auto -coverage 1`) | Pre-implementation design gate + opt-in path-filtered CI (`templates/workflows/formal-jobs.yml.snippet`) |
 | **Polyglot Local Hooks** | `lefthook` (`templates/hooks/lefthook.yml`) | Works identically across all coding agents and humans |
 | **Cross-Language PR Budget & Contract** | `.github/scripts/check_pr_budget.py` | Local preflight + CI `Repository hygiene` |
 
@@ -42,8 +43,9 @@ Use mature, single-binary or native tools at every layer instead of hand-rolling
 
 ### Stage 2 — Right-Sized Spec & Small-Batch Slicing
 1. Classify the task into Tier 1, Tier 2, or Tier 3.
-2. Slice large initiatives into an ordered stack of small, independently green, reversible PRs targeting `main`—never accumulate multi-thousand-line monolith branches.
-3. Keep specifications, evergreen `docs/`, generated schemas, implementation, and tests in strict 1:1 parity within the same PR.
+2. If the task triggers the **Tier-3 2-of-4 Formal Model Gate**, author and verify a lightweight protocol + fault model under `specs/formal/**` (`< 250 LOC` target, passing all Stage 4 Layer 2 formal anti-gaming checks) **before implementing production code**.
+3. Slice large initiatives into an ordered stack of small, independently green, reversible PRs targeting `main`—never accumulate multi-thousand-line monolith branches.
+4. Keep specifications, evergreen `docs/`, generated schemas, implementation, and tests in strict 1:1 parity within the same PR.
 
 ### Stage 3 — Isolated Worktree Execution
 1. Keep the repository root clean on the default branch. Implement every change on a short-lived topic branch in an isolated worktree.
@@ -56,7 +58,7 @@ Never push unverified code to let CI act as a scratchpad. Run deterministically 
 1. **Layer 1 — Native Formatter, Linter, Strict Types & AST Fitness:** Run the repo's single verification command (`ruff`/`mypy`/`import-linter`/`deptry`, `tsc`/`biome`/`knip`, `swiftformat`/`swiftlint`) and domain AST fitness suite. Custom guards emit self-teaching diagnostics:
    `<file>:<line>: [Principle #N] <exact violation> -> HOW TO FIX: <concrete structural repair>`
    If a genuinely cohesive deep module requires a scoped exception from a numeric Tier-2 tripwire, record it explicitly in the AST suite's scoped exception ledger with rationale—never slice a deep module into shallow pass-through wrappers.
-2. **Layer 2 — Public-Boundary & Property-Based Tests:** Verify normal, denied, boundary, concurrent, failure, and crash-recovery (`start == recover`) behavior across stable public seams—never coupling tests to mocked private internals.
+2. **Layer 2 — Public-Boundary, Property-Based & Formal Protocol Tests:** Verify normal, denied, boundary, concurrent, failure, and crash-recovery (`start == recover`) behavior across stable public seams—never coupling tests to mocked private internals. For Triggered Tier-3 protocols (`specs/formal/**`), run the clean model, verify zero dead actions / reached milestone observations, confirm every deliberate negative mutant fails specifically with an invariant violation (never a syntax/type error), and replay model-based tests (`ITF` traces) or trace conformance against the implementation.
 3. **Layer 3 — Security, Supply-Chain & PR Budget Gate:** Run `gitleaks`, `osv-scanner scan source --allow-no-lockfiles -r .`, `actionlint`, `zizmor --offline`, `git diff --check`, and `.github/scripts/check_pr_budget.py --staged` locally (automated via `lefthook`).
 4. **Layer 4 — Visual & Runtime Verification (UI Surfaces):** Verify design-system compliance, zero browser console/network errors, accessible semantics, and live multi-theme/viewport rendering before opening a UI PR.
 5. **Layer 5 — Pre-Push Fresh-Context Zero-Base Subtraction & Adversarial Audit (Tier 2/3 Code):** Before pushing non-trivial code, run an independent read-only skeptic review with zero authoring history and zero write tools in two strict passes:
@@ -73,7 +75,7 @@ Never push unverified code to let CI act as a scratchpad. Run deterministically 
 1. Squash-merge onto the default branch, delete the merged branch, and retire the local worktree immediately.
 2. Every production defect starts with a failing deterministic regression test reproducing the exact failure class before patching.
 3. **Compound Every Real Catch Upward (Five-Level Enforcement Ladder):**
-   1. **Types & Architecture** — make illegal states unrepresentable at compile/parse time.
+   1. **Types, Formal Models & Architecture** — make illegal states unrepresentable at compile/parse time and verify high-consequence concurrent/crash-recovery protocols before implementation.
    2. **Native Floor Tool / Self-Teaching AST Guard** — enable an existing Ruff/Biome/SwiftLint/Zizmor/OSV rule first; write a custom AST guard only if no native rule exists.
    3. **Repro-First Boundary / Property Test** — lock behavioral invariants deterministically.
    4. **CI / PR Budget Gate** — enforce across every PR and sync upstream into `repo-template`.

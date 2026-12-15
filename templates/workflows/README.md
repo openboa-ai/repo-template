@@ -14,6 +14,7 @@ SHA-pinned, least-privilege (`contents: read`) GitHub Actions job snippets desig
 
 - [`python-jobs.yml.snippet`](python-jobs.yml.snippet) — Path-filtered, `uv`-cached Ruff format/lint, `mypy --strict`, optional `import-linter`/`deptry`, and `pytest`.
 - [`typescript-jobs.yml.snippet`](typescript-jobs.yml.snippet) — Path-filtered, `npm`-cached `tsc --noEmit`, `biome check`, optional `knip`, `vitest run`, and production build.
+- [`formal-jobs.yml.snippet`](formal-jobs.yml.snippet) — Opt-in, path-filtered (`specs/formal/**`) protocol verification for Triggered Tier-3 state machines (`Quint` Rust simulator + observations + negative mutants; optional SHA-256-pinned `TLA+`/`TLC` exhaustive BFS + coverage).
 - [`security-jobs.yml.snippet`](security-jobs.yml.snippet) — SHA-pinned `google/osv-scanner-action` PR vulnerability diff scan (public + private) and optional `actions/dependency-review-action` (public repos).
 
 For matching local polyglot Git hooks across all coding agents and humans, see [`templates/hooks/lefthook.yml`](../hooks/lefthook.yml).
