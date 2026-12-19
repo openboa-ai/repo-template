@@ -11,6 +11,10 @@ Canonical, project- and framework-agnostic coding contracts and copy-ready nativ
   - Starter Biome 2.x linter/formatter config: [`typescript-biome.json`](typescript-biome.json)
 - **[Swift](swift.md)** (`<!-- coding:swift:managed:start/end -->`)
   - Starter SwiftLint config: [`swift-swiftlint.yml`](swift-swiftlint.yml)
+- **[Rust](rust.md)** (`<!-- coding:rust:managed:start/end -->`)
+  - Starter workspace manifest & lint floor: [`rust-Cargo.toml`](rust-Cargo.toml)
+  - Starter Clippy config: [`rust-clippy.toml`](rust-clippy.toml)
+  - Starter rustfmt config: [`rust-rustfmt.toml`](rust-rustfmt.toml)
 
 Repository-specific structural/AST fitness tests belong inside each product repository where its domain layout and invariants live. For SHA-pinned CI and security workflow snippets, see [`templates/workflows/`](../workflows/README.md); for local polyglot Git hooks, see [`templates/hooks/lefthook.yml`](../hooks/lefthook.yml).
 
@@ -34,6 +38,9 @@ python3 tools/initialize.py --repo example-org/my-app --description "A full-stac
 
 # Swift package or Apple app
 python3 tools/initialize.py --repo example-org/my-ios-app --description "A native app" --reviewer @maintainer --lang swift=Sources
+
+# Rust workspace (crates/) or root-embedded single-language repo
+python3 tools/initialize.py --repo example-org/my-engine --description "A deterministic engine" --reviewer @maintainer --lang rust=crates
 ```
 
 Keep each contract inside its `<!-- coding:<lang>:managed:start/end -->` markers untouched so future updates from `repo-template` sync cleanly while preserving repository-specific verification commands outside the markers.
