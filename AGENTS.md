@@ -44,7 +44,7 @@ Follow one strict top-down precedence order (**higher layers always govern lower
 |---|---|
 | Product scope, non-goals, core thesis | [`WHITEPAPER.md`](WHITEPAPER.md) + [`TASTE.md`](TASTE.md) |
 | Architecture, specs, boundaries, or risk tiers | [`PRINCIPLES.md`](PRINCIPLES.md) + [`docs/sdlc.md`](docs/sdlc.md) |
-| Python / TypeScript / Swift code | Nearest directory-scoped `AGENTS.md` + [`templates/coding/`](templates/coding/README.md) |
+| Python / TypeScript / Swift / Rust code | Nearest directory-scoped `AGENTS.md` + [`templates/coding/`](templates/coding/README.md) |
 | CI workflows, security scans, or git hooks | [`templates/workflows/`](templates/workflows/README.md) + [`templates/hooks/lefthook.yml`](templates/hooks/lefthook.yml) |
 | Opening, slicing, or verifying any PR | [`CONTRIBUTING.md`](CONTRIBUTING.md) + `python3 -I .github/scripts/check_pr_budget.py --staged` |
 

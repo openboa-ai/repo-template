@@ -27,7 +27,7 @@ pre-push:
       glob: ".github/workflows/*.{yml,yaml}"
       run: zizmor --offline .github/workflows
     osv-vulnerabilities:
-      glob: "{**/package-lock.json,**/pnpm-lock.yaml,**/uv.lock,**/requirements*.lock,**/Package.resolved}"
+      glob: "{**/package-lock.json,**/pnpm-lock.yaml,**/uv.lock,**/requirements*.lock,**/Cargo.lock,**/Package.resolved}"
       run: osv-scanner scan source --allow-no-lockfiles -r .
     # Add your repository's single-command stack verification here:
     # verify:
